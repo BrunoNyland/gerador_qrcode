@@ -1,10 +1,12 @@
-import { Injectable, NgZone } from '@angular/core';
+import { Injectable, NgZone, inject } from '@angular/core';
 import * as THREE from 'three';
 
 @Injectable({
   providedIn: 'root',
 })
 export class Background3DService {
+  private ngZone = inject(NgZone);
+
   private renderer!: THREE.WebGLRenderer;
   private scene!: THREE.Scene;
   private camera!: THREE.PerspectiveCamera;
@@ -20,8 +22,6 @@ export class Background3DService {
   private mouseY = 0;
   private targetX = 0;
   private targetY = 0;
-
-  constructor(private ngZone: NgZone) {}
 
   public init(canvas: HTMLCanvasElement): void {
     const width = window.innerWidth;

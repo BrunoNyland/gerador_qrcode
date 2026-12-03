@@ -6,12 +6,10 @@ import { Injectable } from '@angular/core';
 export class StorageService {
   private readonly STORAGE_KEY = 'qr_generator_state';
 
-  constructor() {}
-
   /**
    * Salva o estado completo da aplicação no LocalStorage.
    */
-  public saveState(state: any): void {
+  public saveState(state: object): void {
     try {
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
@@ -21,8 +19,9 @@ export class StorageService {
 
   /**
    * Recupera o estado salvo do LocalStorage. Retorna null se não houver estado.
+   * Parcial: um estado salvo por versão anterior pode não ter todos os campos.
    */
-  public loadState(): any | null {
+  public loadState<T>(): Partial<T> | null {
     try {
       const saved = localStorage.getItem(this.STORAGE_KEY);
       return saved ? JSON.parse(saved) : null;

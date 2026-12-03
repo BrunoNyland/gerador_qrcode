@@ -6,9 +6,9 @@ import {
   OnDestroy,
   ViewChild,
   signal,
-  computed,
+  inject,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { FormsModule } from '@angular/forms';
 import qrGen from '@brunonyland/qr-gen';
 import { Background3DService } from './services/background-3d.service';
@@ -22,14 +22,20 @@ interface ToastMessage {
   isLeaving?: boolean;
 }
 
+/** Opções do qr-gen (o pacote não exporta o tipo QrGenOptions). */
+type OpcoesQr = NonNullable<Parameters<typeof qrGen>[0]>;
+
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
 export class App implements OnInit, AfterViewInit, OnDestroy {
+  private background3D = inject(Background3DService);
+  private storage = inject(StorageService);
+
   @ViewChild('bgCanvas') bgCanvas!: ElementRef<HTMLCanvasElement>;
   @ViewChild('qrOutputContainer') qrOutputContainer!: ElementRef<HTMLDivElement>;
   @ViewChild('hiddenImageBuffer') hiddenImageBuffer!: ElementRef<HTMLImageElement>;
@@ -117,11 +123,6 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
   public labelStrokeColor = '#171719';
   public labelStrokeWidth = signal<number>(0.2);
   public uploadedImageSrc = signal<string | null>(null);
-
-  constructor(
-    private background3D: Background3DService,
-    private storage: StorageService,
-  ) {}
 
   ngOnInit(): void {
     this.loadSavedState();
@@ -218,22 +219,25 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
       case 'text':
         return this.textData.text || '';
 
-      case 'wifi':
+      case 'wifi': {
         // Formato: WIFI:S:ssid;T:WPA;P:password;H:false;;
         const hiddenVal = this.wifiData.hidden ? 'true' : 'false';
         return `WIFI:S:${this.wifiData.ssid};T:${this.wifiData.encryption};P:${this.wifiData.password};H:${hiddenVal};;`;
+      }
 
-      case 'whatsapp':
+      case 'whatsapp': {
         // Formato: https://wa.me/5511999999999?text=Olá
         const msgEncoded = encodeURIComponent(this.whatsappData.message || '');
         const cleanPhone = this.whatsappData.phone.replace(/\D/g, '');
         return `https://wa.me/${cleanPhone}${msgEncoded ? '?text=' + msgEncoded : ''}`;
+      }
 
-      case 'email':
+      case 'email': {
         // Formato: mailto:test@email.com?subject=Subject&body=Body
         const emailSubject = encodeURIComponent(this.emailData.subject || '');
         const emailBody = encodeURIComponent(this.emailData.body || '');
         return `mailto:${this.emailData.recipient}?subject=${emailSubject}&body=${emailBody}`;
+      }
 
       case 'phone':
         // Formato: tel:+5511999999999
@@ -360,7 +364,7 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
   public generateQR(): void {
     try {
       const text = this.getQRText();
-      const options: any = {
+      const options: OpcoesQr = {
         text: text,
         render: this.renderMode(),
         size: this.size(),
@@ -384,7 +388,7 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
 
       // Configurar Marcador de Cantos (Finders)
       if (this.finderShape()) {
-        options.finderShape = this.finderShape();
+        options.finderShape = this.finderShape() ?? undefined;
       }
       if (this.finderEyeShape()) {
         options.finderEyeShape = this.finderEyeShape();
@@ -442,13 +446,13 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
 
       // Salva o estado atualizado automaticamente
       this.saveCurrentState();
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error('Erro na geração do QR Code', e);
       if (this.qrOutputContainer) {
         this.qrOutputContainer.nativeElement.innerHTML = `
           <div style="color: var(--accent-magenta); font-weight: 500; font-size: 0.9rem; text-align: center; padding: 20px;">
             <i class="fa-solid fa-circle-exclamation" style="font-size: 1.5rem; margin-bottom: 8px; display: block;"></i>
-            Erro nos parâmetros.<br><small>${e.message || e}</small>
+            Erro nos parâmetros.<br><small>${e instanceof Error ? e.message : e}</small>
           </div>
         `;
       }
@@ -478,9 +482,12 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
         this.triggerDownload(element.src, filename);
         this.showToast('QR Code PNG baixado com sucesso!', 'success');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      this.showToast('Erro ao exportar PNG: ' + err.message, 'error');
+      this.showToast(
+        'Erro ao exportar PNG: ' + (err instanceof Error ? err.message : err),
+        'error',
+      );
     }
   }
 
@@ -506,7 +513,7 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
       } else {
         // Se renderizado como Canvas/Image, gera o SVG dinamicamente usando a função utilitária da biblioteca
         const text = this.getQRText();
-        const options: any = {
+        const options: OpcoesQr = {
           text: text,
           render: 'svg',
           size: this.size(),
@@ -527,7 +534,7 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
           };
         }
 
-        if (this.finderShape()) options.finderShape = this.finderShape();
+        if (this.finderShape()) options.finderShape = this.finderShape() ?? undefined;
         if (this.finderEyeShape()) options.finderEyeShape = this.finderEyeShape();
 
         if (this.customFinderColor()) {
@@ -565,9 +572,12 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
         URL.revokeObjectURL(url);
         this.showToast('QR Code SVG exportado com sucesso!', 'success');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      this.showToast('Erro ao exportar SVG: ' + err.message, 'error');
+      this.showToast(
+        'Erro ao exportar SVG: ' + (err instanceof Error ? err.message : err),
+        'error',
+      );
     }
   }
 
@@ -752,7 +762,12 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
 
   // Salva o estado atual completo no Storage
   public saveCurrentState(): void {
-    const state = {
+    this.storage.saveState(this.estadoAtual());
+  }
+
+  // Estado que vai para o LocalStorage (o tipo dele é o do estado carregado)
+  private estadoAtual() {
+    return {
       selectedTab: this.selectedTab(),
       activeAccordion: this.activeAccordion(),
       isDarkMode: this.isDarkMode(),
@@ -806,12 +821,11 @@ export class App implements OnInit, AfterViewInit, OnDestroy {
       labelStrokeColor: this.labelStrokeColor,
       labelStrokeWidth: this.labelStrokeWidth(),
     };
-    this.storage.saveState(state);
   }
 
   // Carrega o estado salvo no Storage
   private loadSavedState(): void {
-    const state = this.storage.loadState();
+    const state = this.storage.loadState<ReturnType<App['estadoAtual']>>();
     if (!state) return;
 
     try {
