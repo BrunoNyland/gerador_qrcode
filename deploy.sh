@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# gerado: modelo=angular-estatico hash=db95e8090a6203a4
+# gerado: modelo=angular-estatico hash=279fd13896adfa23
 # =============================================================================
 # Deploy Angular estático — modelo das ferramentas-vps (deploy/angular-estatico.sh)
 # =============================================================================
@@ -126,7 +126,9 @@ etapa_publicar() {
         | comm -23 - "${SAIDA}/atuais.txt" \
         | while IFS= read -r f; do rm -f -- "${DESTINO:?}/${f#./}"; done
     find "${DESTINO}" -mindepth 1 -type d -empty -delete
-    chown -R www-data:www-data "${DESTINO}"
+    # O nginx só lê: do root, um processo do www-data não altera a página.
+    chown -R root:root "${DESTINO}"
+    chmod -R u=rwX,go=rX "${DESTINO}"
 }
 
 etapa_smoke() {
